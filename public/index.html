@@ -181,4 +181,22 @@ if(window.CONFIG.apiKey.startsWith('PASTE'))say('Setup needed: paste your Fireba
 else{firebase.initializeApp(window.CONFIG);db=firebase.firestore();au=firebase.auth();
  au.onAuthStateChanged(u=>{if(u)watch(u);else au.signInAnonymously().catch(lost)});
  const start=today();setInterval(()=>{if(today()!==start)location.reload()},60000);}
-</script></body></html>
+</script><script>
+(()=>{
+const D={'no counter is open':'எந்த கவுண்டரும் திறக்கப்படவில்லை','You already have a token today.':'இன்று உங்களுக்கு ஏற்கனவே டோக்கன் உள்ளது.','That didn’t save. Please try again.':'சேமிக்க முடியவில்லை. மீண்டும் முயற்சிக்கவும்.','Can’t reach the queue. Check the connection and reload.':'வரிசையுடன் இணைக்க முடியவில்லை. இணைப்பைச் சரிபார்த்து மீண்டும் ஏற்றவும்.','Join queue':'வரிசையில் சேர','My token':'என் டோக்கன்','Skip the guesswork':'காத்திருப்பு நேரத்தை அறியுங்கள்','Tap a service to get your token.':'டோக்கன் பெற ஒரு சேவையைத் தொடுங்கள்.','Consultation':'மருத்துவ ஆலோசனை','Lab':'ஆய்வகம்','Billing':'கட்டணம்','Pharmacy':'மருந்தகம்','estimated wait':'மதிப்பிடப்பட்ட காத்திருப்பு','Usually quieter times':'பொதுவாகக் கூட்டம் குறைவான நேரங்கள்','Based on simulated data, not today’s queue.':'மாதிரித் தரவின் அடிப்படையில்; இன்றைய வரிசை அல்ல.','You don’t have a token today. Open “Join queue” to get one.':'இன்று உங்களிடம் டோக்கன் இல்லை. பெற “வரிசையில் சேர” என்பதைத் திறக்கவும்.','Waiting':'காத்திருக்கிறது','Visit complete':'சேவை முடிந்தது','You’re next':'அடுத்தது நீங்கள்','Updated:':'புதுப்பிப்பு:','The queue changed':'வரிசை மாறியது','The queue moved forward':'வரிசை முன்னேறியது','A counter closed':'ஒரு கவுண்டர் மூடப்பட்டது','A counter opened':'ஒரு கவுண்டர் திறக்கப்பட்டது','An emergency arrived':'அவசர நோயாளி ஒருவர் வந்துள்ளார்','QR check-in':'QR பதிவு','Display':'அறிவிப்புத் திரை','Staff login':'ஊழியர் உள்நுழைவு','Connecting…':'இணைக்கிறது…'};
+const R=[[/^(\d+) ahead of you$/,'உங்களுக்கு முன் $1 பேர்'],[/^(\d+) ahead$/,'முன் $1 பேர்'],[/^Go to counter (\d+)$/,'கவுண்டர் $1-க்குச் செல்லவும்'],[/^([\d–-]+) min$/,'$1 நிமி.'],[/^Your turn is near\. Token (\S+): (\d+) ahead\. .*$/,'உங்கள் முறை நெருங்குகிறது. டோக்கன் $1: முன் $2 பேர். கவுண்டர் அருகில் இருங்கள்.'],[/^Your turn is near\. Token (\S+): you’re next\. .*$/,'உங்கள் முறை நெருங்குகிறது. டோக்கன் $1: அடுத்தது நீங்கள். கவுண்டர் அருகில் இருங்கள்.']];
+let ta=false;try{ta=localStorage.getItem('qw-lang')==='ta'}catch(e){}
+const b=document.createElement('button');b.type='button';b.className='alt';b.style.cssText='display:block;margin:0 0 12px auto';
+const one=n=>{if(n.parentElement?.closest('script,style')||n.parentElement===b)return;
+ if(!ta){if(n.__ta===n.nodeValue)n.nodeValue=n.__en;return}
+ if(n.__ta===n.nodeValue)return;
+ const s=n.nodeValue.trim();let out=D[s];if(!out){const r=R.find(r=>r[0].test(s));if(r)out=s.replace(r[0],r[1])}
+ if(out){n.__en=n.nodeValue;n.__ta=n.nodeValue.replace(s,()=>out);n.nodeValue=n.__ta}};
+const all=root=>{if(root.nodeType===3)return one(root);const w=document.createTreeWalker(root,4);let n;while(n=w.nextNode())one(n)};
+const label=()=>{b.textContent=ta?'English':'தமிழ்';document.documentElement.lang=ta?'ta':'en'};
+b.onclick=()=>{ta=!ta;try{localStorage.setItem('qw-lang',ta?'ta':'en')}catch(e){}label();all(document.body)};
+const m=document.querySelector('main');m.insertBefore(b,m.firstChild);label();all(document.body);
+new MutationObserver(l=>l.forEach(x=>x.type==='characterData'?one(x.target):x.addedNodes.forEach(all))).observe(document.body,{subtree:true,childList:true,characterData:true});
+})();
+</script>
+</body></html>
