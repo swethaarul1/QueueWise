@@ -160,7 +160,9 @@ function draw(){
   if(!t)h='<div class="box">You don’t have a token today. Open “Join queue” to get one.</div>';
   else{const n=w.findIndex(x=>x.id===t.id);
    if(t.st==='waiting'){const now=est(n,t.s,t.at);if(seen&&seen!==now)why=q.why||'The queue changed';seen=now}
-   h=`<div class="box ticket ${t.st==='serving'?'called':''}"><div>${S[t.s]?.[0]||''}</div><b></b><strong>${t.st==='waiting'?'Waiting':t.st==='serving'?'Go to counter '+(Number(t.c)+1):'Visit complete'}</strong>${t.st==='waiting'?`<div class="line" aria-hidden="true">${'<i></i>'.repeat(Math.max(0,Math.min(n,8)))}<i class="you"></i></div><div class="m">${n?n+' ahead of you':'You’re next'}</div><div class="wait">${est(n,t.s,t.at)}</div><div class="m">estimated wait</div>${why?`<div><strong>Updated:</strong> <span class="why"></span></div>`:''}`:''}</div>`}
+   h=`<div class="box ticket ${t.st==='serving'?'called':''}"><div>${S[t.s]?.[0]||''}</div><b></b><strong>${t.st==='waiting'?'Waiting':t.st==='serving'?'Go to counter '+(Number(t.c)+1):'Visit complete'}</strong>${t.st==='waiting'?`<div class="line" aria-hidden="true">${'<i></i>'.repeat(Math.max(0,Math.min(n,8)))}<i class="you"></i></div><div class="m">${n?n+' ahead of you':'You’re next'}</div><div class="wait">${est(n,t.s,t.at)}</div><div class="m">estimated wait</div>${why?`<div><strong>Updated:</strong> <span class="why"></span></div>`:''}`:''}</div>`;
+   if(t.st==='done'&&t.cancelled)h='<div class="box">Token cancelled. Open “Join queue” to get a new one.</div>';
+   if(t.st==='waiting')h+=`<button class="alt" data-x="voice">${voiceOn?'Voice alert is on':'Turn on voice alert'}</button> <button class="alt" data-x="cancel">${sure===t.tid?'Tap again to cancel':'Cancel my token'}</button>`}
  }else{
   h=`<p>${w.length} waiting, ${open()} of 4 counters open</p><div class="box row"><button class="alt" data-a="emergency"${off()}>Emergency arrival</button><button class="alt" data-a="close"${off()||(open()?'':' disabled')}>Close a counter</button></div>`+q.counters.map((o,c)=>{const t=q.tokens.find(t=>t.st==='serving'&&t.c===c);
    return `<div class="box row"><div><strong>Counter ${c+1}</strong><div class="m">${t?'Serving <span class="id"></span>':o?'Free':'Closed'}</div></div><div class="row">${t?`<button data-a="finish" data-v="${c}"${off()}>Mark complete</button>`:`<button data-a="call" data-v="${c}"${off()||(!o||!w.length?' disabled':'')}>Call next</button><button class="alt" data-a="toggle" data-v="${c}"${off()}>${o?'Close':'Open'}</button>`}</div></div>`}).join('')+'<div class="box"><strong>Waiting</strong><div id="list" class="m"></div></div>';
@@ -182,8 +184,22 @@ else{firebase.initializeApp(window.CONFIG);db=firebase.firestore();au=firebase.a
  au.onAuthStateChanged(u=>{if(u)watch(u);else au.signInAnonymously().catch(lost)});
  const start=today();setInterval(()=>{if(today()!==start)location.reload()},60000);}
 </script><script>
+let sure='',voiceOn=false,spoken='';
+const taVoice=()=>window.speechSynthesis?.getVoices().find(v=>v.lang.toLowerCase().startsWith('ta'));
+function speak(ta,en){if(!window.speechSynthesis)return;const v=taVoice(),u=new SpeechSynthesisUtterance(v?ta:en);if(v)u.voice=v;u.lang=v?v.lang:'en-IN';speechSynthesis.cancel();speechSynthesis.speak(u)}
+window.speechSynthesis?.getVoices();
+function announce(){const el=document.querySelector('#alert');if(!voiceOn||el.hidden)return;const id=(el.textContent.match(/[A-Z]\d{3}/)||[])[0];if(!id||id===spoken)return;spoken=id;const s=id.split('').join(' ');speak('டோக்கன் '+s+'. உங்கள் முறை நெருங்குகிறது. கவுண்டர் அருகில் இருங்கள்.','Token '+s+'. Your turn is near. Please stay close to the counters.')}
+new MutationObserver(announce).observe(document.querySelector('#alert'),{attributes:true,childList:true,characterData:true,subtree:true});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-x]');if(!b)return;
+ if(b.dataset.x==='voice'){if(!window.speechSynthesis){b.textContent='Voice not supported on this phone';return}voiceOn=true;spoken='';speak('குரல் அறிவிப்பு இயக்கப்பட்டது','Voice alert is on');draw();announce();return}
+ const t=mine&&q.tokens.find(t=>t.id===mine.id);if(!t||t.st!=='waiting')return;
+ if(sure!==t.tid){sure=t.tid;draw();return}
+ sure='';run(async x=>{const r=tk(t.tid),d=(await x.get(r)).data();if(d.st==='waiting')x.update(r,{st:'done',cancelled:true})});
+});
+</script>
+<script>
 (()=>{
-const D={'no counter is open':'எந்த கவுண்டரும் திறக்கப்படவில்லை','You already have a token today.':'இன்று உங்களுக்கு ஏற்கனவே டோக்கன் உள்ளது.','That didn’t save. Please try again.':'சேமிக்க முடியவில்லை. மீண்டும் முயற்சிக்கவும்.','Can’t reach the queue. Check the connection and reload.':'வரிசையுடன் இணைக்க முடியவில்லை. இணைப்பைச் சரிபார்த்து மீண்டும் ஏற்றவும்.','Join queue':'வரிசையில் சேர','My token':'என் டோக்கன்','Skip the guesswork':'காத்திருப்பு நேரத்தை அறியுங்கள்','Tap a service to get your token.':'டோக்கன் பெற ஒரு சேவையைத் தொடுங்கள்.','Consultation':'மருத்துவ ஆலோசனை','Lab':'ஆய்வகம்','Billing':'கட்டணம்','Pharmacy':'மருந்தகம்','estimated wait':'மதிப்பிடப்பட்ட காத்திருப்பு','Usually quieter times':'பொதுவாகக் கூட்டம் குறைவான நேரங்கள்','Based on simulated data, not today’s queue.':'மாதிரித் தரவின் அடிப்படையில்; இன்றைய வரிசை அல்ல.','You don’t have a token today. Open “Join queue” to get one.':'இன்று உங்களிடம் டோக்கன் இல்லை. பெற “வரிசையில் சேர” என்பதைத் திறக்கவும்.','Waiting':'காத்திருக்கிறது','Visit complete':'சேவை முடிந்தது','You’re next':'அடுத்தது நீங்கள்','Updated:':'புதுப்பிப்பு:','The queue changed':'வரிசை மாறியது','The queue moved forward':'வரிசை முன்னேறியது','A counter closed':'ஒரு கவுண்டர் மூடப்பட்டது','A counter opened':'ஒரு கவுண்டர் திறக்கப்பட்டது','An emergency arrived':'அவசர நோயாளி ஒருவர் வந்துள்ளார்','QR check-in':'QR பதிவு','Display':'அறிவிப்புத் திரை','Staff login':'ஊழியர் உள்நுழைவு','Connecting…':'இணைக்கிறது…'};
+const D={'Cancel my token':'என் டோக்கனை ரத்து செய்','Tap again to cancel':'ரத்து செய்ய மீண்டும் தொடவும்','Turn on voice alert':'குரல் அறிவிப்பை இயக்கு','Voice alert is on':'குரல் அறிவிப்பு இயக்கத்தில் உள்ளது','Token cancelled. Open “Join queue” to get a new one.':'டோக்கன் ரத்து செய்யப்பட்டது. புதியதைப் பெற “வரிசையில் சேர” என்பதைத் திறக்கவும்.','no counter is open':'எந்த கவுண்டரும் திறக்கப்படவில்லை','You already have a token today.':'இன்று உங்களுக்கு ஏற்கனவே டோக்கன் உள்ளது.','That didn’t save. Please try again.':'சேமிக்க முடியவில்லை. மீண்டும் முயற்சிக்கவும்.','Can’t reach the queue. Check the connection and reload.':'வரிசையுடன் இணைக்க முடியவில்லை. இணைப்பைச் சரிபார்த்து மீண்டும் ஏற்றவும்.','Join queue':'வரிசையில் சேர','My token':'என் டோக்கன்','Skip the guesswork':'காத்திருப்பு நேரத்தை அறியுங்கள்','Tap a service to get your token.':'டோக்கன் பெற ஒரு சேவையைத் தொடுங்கள்.','Consultation':'மருத்துவ ஆலோசனை','Lab':'ஆய்வகம்','Billing':'கட்டணம்','Pharmacy':'மருந்தகம்','estimated wait':'மதிப்பிடப்பட்ட காத்திருப்பு','Usually quieter times':'பொதுவாகக் கூட்டம் குறைவான நேரங்கள்','Based on simulated data, not today’s queue.':'மாதிரித் தரவின் அடிப்படையில்; இன்றைய வரிசை அல்ல.','You don’t have a token today. Open “Join queue” to get one.':'இன்று உங்களிடம் டோக்கன் இல்லை. பெற “வரிசையில் சேர” என்பதைத் திறக்கவும்.','Waiting':'காத்திருக்கிறது','Visit complete':'சேவை முடிந்தது','You’re next':'அடுத்தது நீங்கள்','Updated:':'புதுப்பிப்பு:','The queue changed':'வரிசை மாறியது','The queue moved forward':'வரிசை முன்னேறியது','A counter closed':'ஒரு கவுண்டர் மூடப்பட்டது','A counter opened':'ஒரு கவுண்டர் திறக்கப்பட்டது','An emergency arrived':'அவசர நோயாளி ஒருவர் வந்துள்ளார்','QR check-in':'QR பதிவு','Display':'அறிவிப்புத் திரை','Staff login':'ஊழியர் உள்நுழைவு','Connecting…':'இணைக்கிறது…'};
 const R=[[/^(\d+) ahead of you$/,'உங்களுக்கு முன் $1 பேர்'],[/^(\d+) ahead$/,'முன் $1 பேர்'],[/^Go to counter (\d+)$/,'கவுண்டர் $1-க்குச் செல்லவும்'],[/^([\d–-]+) min$/,'$1 நிமி.'],[/^Your turn is near\. Token (\S+): (\d+) ahead\. .*$/,'உங்கள் முறை நெருங்குகிறது. டோக்கன் $1: முன் $2 பேர். கவுண்டர் அருகில் இருங்கள்.'],[/^Your turn is near\. Token (\S+): you’re next\. .*$/,'உங்கள் முறை நெருங்குகிறது. டோக்கன் $1: அடுத்தது நீங்கள். கவுண்டர் அருகில் இருங்கள்.']];
 let ta=false;try{ta=localStorage.getItem('qw-lang')==='ta'}catch(e){}
 const b=document.createElement('button');b.type='button';b.className='alt';b.style.cssText='display:block;margin:0 0 12px auto';
@@ -197,6 +213,78 @@ const label=()=>{b.textContent=ta?'English':'தமிழ்';document.documentE
 b.onclick=()=>{ta=!ta;try{localStorage.setItem('qw-lang',ta?'ta':'en')}catch(e){}label();all(document.body)};
 const m=document.querySelector('main');m.insertBefore(b,m.firstChild);label();all(document.body);
 new MutationObserver(l=>l.forEach(x=>x.type==='characterData'?one(x.target):x.addedNodes.forEach(all))).observe(document.body,{subtree:true,childList:true,characterData:true});
+})();
+</script>
+<script>
+(()=>{
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+const box=document.createElement('div');box.className='box';box.setAttribute('role','status');
+box.style.cssText='position:fixed;left:12px;right:12px;bottom:92px;max-width:480px;margin:auto;z-index:20;background:var(--card,Canvas);color:var(--ink,CanvasText);box-shadow:0 8px 30px #0004;font-size:1.2rem';box.hidden=true;
+const mic=document.createElement('button');mic.type='button';mic.style.cssText='position:fixed;right:16px;bottom:16px;z-index:21;min-height:64px;border-radius:40px;padding:0 24px;font-size:1.15rem';
+const isTa=()=>document.documentElement.lang==='ta',T=(ta,en)=>isTa()?ta:en;
+const label=()=>mic.textContent=T('🎤 பேசுங்கள்','🎤 Talk to me');label();
+new MutationObserver(label).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+document.body.append(box,mic);document.body.style.paddingBottom='96px';
+let pending=null,rec=null;
+const names={consultation:['மருத்துவ ஆலோசனை','consultation'],lab:['ஆய்வகம்','lab'],billing:['கட்டணம்','billing'],pharmacy:['மருந்தகம்','pharmacy']};
+function say(ta,en,again){
+ box.hidden=false;box.textContent=T(ta,en);
+ const row=document.createElement('div');row.style.marginTop='10px';
+ const add=(t,f)=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.style.cssText='min-height:52px;min-width:96px;margin-right:8px';b.onclick=f;row.append(b)};
+ if(pending){add(T('ஆம்','Yes'),()=>answer(true));add(T('வேண்டாம்','No'),()=>answer(false))}
+ add(T('மூடு','Close'),()=>{pending=null;box.hidden=true;clearTimeout(timer);window.speechSynthesis?.cancel();rec?.abort()});box.append(row);
+ add(T('🔊 மீண்டும் கேள்','🔊 Hear again'),()=>voice(ta,en,again));
+ voice(ta,en,again);
+}
+let keep,timer;
+function voice(ta,en,again){
+ const y=window.speechSynthesis,next=()=>{clearTimeout(timer);if(again===1||(again&&pending)){again=false;listen()}};
+ const warn=()=>{if(!box.querySelector('small')){const s=document.createElement('small');s.style.display='block';s.textContent=T('ஒலி வரவில்லை. ஒலியளவை உயர்த்தி Chrome-ல் திறக்கவும்.','No sound? Raise media volume and open this page in Chrome.');box.append(s)}};
+ if(!y){warn();if(again)timer=setTimeout(next,500);return}
+ const all=y.getVoices(),v=all.find(v=>v.lang.toLowerCase().startsWith('ta')),useTa=isTa()&&(v||!all.length);
+ y.cancel();clearTimeout(timer);
+ setTimeout(()=>{keep=new SpeechSynthesisUtterance(useTa?ta:en);if(useTa&&v)keep.voice=v;keep.lang=useTa?'ta-IN':'en-IN';keep.rate=.9;keep.volume=1;
+  keep.onend=next;keep.onerror=e=>{if(e.error==='canceled'||e.error==='interrupted')return;warn();next()};
+  y.resume();y.speak(keep);if(again)timer=setTimeout(next,9000)},120);
+}
+const my=()=>mine&&q.tokens.find(t=>t.id===mine.id&&(t.st==='waiting'||t.st==='serving'));
+function status(){
+ const t=my();if(!t)return say('உங்களிடம் டோக்கன் இல்லை. எந்த சேவை வேண்டும்?','You have no token. Which service do you need?');
+ const id=t.id.split('').join(' ');
+ if(t.st==='serving')return say(`டோக்கன் ${id}. கவுண்டர் ${Number(t.c)+1}-க்குச் செல்லுங்கள்.`,`Token ${id}. Please go to counter ${Number(t.c)+1}.`);
+ const n=waiting().findIndex(x=>x.id===t.id),w=est(n,t.s,t.at),m=(w.match(/\d+/g)||[]);
+ say(`டோக்கன் ${id}. உங்களுக்கு முன் ${n} பேர். `+(m.length>1?`சுமார் ${m[0]} முதல் ${m[1]} நிமிடங்கள்.`:'நேரத்தைக் கணிக்க முடியவில்லை.'),`Token ${id}. ${n} people ahead. Estimated wait: ${w.replace('–',' to ').replace('min','minutes')}.`);
+}
+function answer(yes){
+ const p=pending;pending=null;rec?.abort();if(!p)return;
+ if(!yes)return say('சரி, எதுவும் செய்யவில்லை.','Okay, I did nothing.');
+ if(p.cancel){const t=my();if(!t||t.st!=='waiting')return status();
+  run(async x=>{const r=tk(t.tid),d=(await x.get(r)).data();if(d.st==='waiting')x.update(r,{st:'done',cancelled:true})});
+  return watch(()=>!my(),'உங்கள் டோக்கன் ரத்து செய்யப்பட்டது.','Your token is cancelled.')}
+ join(p.k);draw();watch(()=>my(),null,null);
+}
+function watch(ok,ta,en){say('சற்று காத்திருங்கள்.','Please wait.');let n=0;const i=setInterval(()=>{if(ok()){clearInterval(i);ta?say(ta,en):status()}else if(++n>20){clearInterval(i);say('முடியவில்லை. வரவேற்பில் கேளுங்கள்.','That did not work. Please ask at reception.')}},500)}
+function hear(text){
+ const s=text.toLowerCase(),has=r=>r.test(s);
+ if(has(/chest pain|breath|emergency|faint|bleeding|நெஞ்சு|மூச்சு|அவசர|மயக்க/)){pending=null;return say('உடனே ஊழியரிடம் சொல்லுங்கள், அல்லது 108-ஐ அழையுங்கள்.','Tell the staff right now, or call 108.')}
+ if(pending){if(has(/\bno\b|don.t|வேண்டாம்|இல்லை/))return answer(false);if(has(/\byes\b|\bok|\bsure|ஆம்|ஆமா|சரி/))return answer(true)}
+ pending=null;
+ if(!ready)return say('இன்னும் இணைக்கிறது.','Still connecting. Try again.');
+ if(has(/cancel|ரத்து|கேன்சல்/)){const t=my();if(!t||t.st!=='waiting')return status();pending={cancel:1};return say('உங்கள் டோக்கனை ரத்து செய்யவா?','Shall I cancel your token?',true)}
+ if(has(/how long|wait|status|my token|turn|ahead|எவ்வளவு|நேரம்|என் டோக்கன்|எப்போது/))return status();
+ const k=has(/doctor|consult|டாக்டர்|மருத்துவர்|ஆலோசனை/)?'consultation':has(/\blab|test|blood|ஆய்வக|லேப்|டெஸ்ட்|ரத்த/)?'lab':has(/bill|\bpay|கட்டண|பில்/)?'billing':has(/pharma|medicine|tablet|மருந்|மாத்திரை/)?'pharmacy':null;
+ if(k){if(my())return status();if(!open())return say('இப்போது கவுண்டர் திறக்கப்படவில்லை.','No counter is open now.');pending={k};return say(`${names[k][0]} சேவைக்கு டோக்கன் பெறவா?`,`Shall I get a ${names[k][1]} token?`,true)}
+ say('டாக்டர், ஆய்வகம், கட்டணம், மருந்தகம், காத்திருப்பு நேரம் அல்லது ரத்து என்று சொல்லுங்கள்.','Say doctor, lab, billing, medicine, how long, or cancel.');
+}
+function listen(){
+ if(!SR)return say('இந்த உலாவியில் குரல் வேலை செய்யாது. Chrome பயன்படுத்துங்கள்.','Voice input does not work in this browser. Please use Chrome.');
+ window.speechSynthesis?.cancel();rec?.abort();rec=new SR();rec.lang=isTa()?'ta-IN':'en-IN';
+ rec.onresult=e=>hear(e.results[0][0].transcript);
+ rec.onerror=e=>{if(e.error==='aborted')return;say('கேட்கவில்லை. மீண்டும் பேசுங்கள் பொத்தானைத் தொடுங்கள்.','I could not hear you. Tap the talk button again.')};
+ rec.onend=()=>label();mic.textContent=T('கேட்கிறேன்…','Listening…');
+ try{rec.start()}catch(e){label()}
+}
+mic.onclick=()=>{rec?.abort();pending=null;say('வணக்கம். என்ன உதவி வேண்டும்?','Hello. How can I help you?',1)};
 })();
 </script>
 </body></html>

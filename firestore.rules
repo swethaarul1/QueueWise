@@ -18,7 +18,11 @@ service cloud.firestore{match /databases/{db}/documents{
  }
  match /tickets/{tid}{
   allow read:if signed();
-  allow update:if staff();
+  allow update:if staff()||(signed()
+   &&get(path_('active',request.auth.uid)).data.tid==tid
+   &&resource.data.st=='waiting'
+   &&request.resource.data.diff(resource.data).affectedKeys().hasOnly(['st','cancelled'])
+   &&request.resource.data.st=='done'&&request.resource.data.cancelled==true);
   allow create:if staff()||(signed()
    &&request.resource.data.keys().hasOnly(['n','day','s','st','o'])
    &&request.resource.data.st=='waiting'&&request.resource.data.day==today()
