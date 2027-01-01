@@ -1,0 +1,50 @@
+rules_version='2';
+service cloud.firestore{match /databases/{db}/documents{
+ function path_(c,i){return /databases/$(db)/documents/$(c)/$(i);}
+ function signed(){return request.auth!=null;}
+ function staff(){return signed()&&exists(path_('staff',request.auth.uid));}
+ // Clinic time is India (UTC+5:30)
+ function today(){let t=request.time+duration.value(330,'m');return t.year()*10000+t.month()*100+t.day();}
+ function mine(){return getAfter(path_('active',request.auth.uid)).data;}
+ match /staff/{u}{allow get:if signed()&&request.auth.uid==u;}
+ match /config/main{allow read:if signed();allow write:if staff();}
+ match /seq/main{
+  allow read:if signed();
+  allow write:if staff()||(signed()
+   &&request.resource.data.keys().hasOnly(['day','next'])
+   &&request.resource.data.day==today()&&mine().day==today()
+   &&request.resource.data.next==mine().n+1
+   &&mine().n==(resource!=null&&resource.data.day==today()?resource.data.next:1));
+ }
+ match /tickets/{tid}{
+  allow read:if signed();
+  allow update:if staff();
+  allow create:if staff()||(signed()
+   &&request.resource.data.keys().hasOnly(['n','day','s','st','o'])
+   &&request.resource.data.st=='waiting'&&request.resource.data.day==today()
+   &&request.resource.data.o==request.resource.data.n
+   &&request.resource.data.s in ['consultation','lab','billing','pharmacy']
+   &&mine().tid==tid&&mine().n==request.resource.data.n
+   &&getAfter(path_('seq','main')).data.next==request.resource.data.n+1);
+ }
+ match /records/{tid}{
+  allow read:if staff()||(signed()&&resource.data.uid==request.auth.uid);
+  allow update:if staff();
+  allow create:if staff()||(signed()
+   &&request.resource.data.keys().hasOnly(['uid','day','at'])
+   &&request.resource.data.uid==request.auth.uid&&request.resource.data.day==today()
+   &&request.resource.data.at==request.time&&mine().tid==tid
+   &&!exists(path_('tickets',tid))&&existsAfter(path_('tickets',tid)));
+ }
+ match /active/{u}{
+  allow get:if signed()&&request.auth.uid==u;
+  allow create,update:if signed()&&request.auth.uid==u
+   &&request.resource.data.keys().hasOnly(['tid','n','day'])
+   &&request.resource.data.day==today()
+   &&request.resource.data.tid==string(today())+'_'+string(request.resource.data.n)
+   &&(resource==null||resource.data.day!=today()
+      ||get(path_('tickets',resource.data.tid)).data.st=='done')
+   &&!exists(path_('tickets',request.resource.data.tid))
+   &&existsAfter(path_('tickets',request.resource.data.tid));
+ }
+}}
