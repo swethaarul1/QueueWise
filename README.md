@@ -1,3 +1,14 @@
+# QueueWise
+Queue system for clinics with live, experimental wait estimates.
+
+Live demo: https://queuewise-c040f.web.app
+
+Features: QR and reception check-in, Tamil/English visitor screens,
+voice commands, token cancellation, staff and admin dashboards.
+
+Limits: one shared queue for all services; predictions are trained
+on simulated data.
+
 # QueueWise: deploy steps
 
 ## Set up Firebase (once)
